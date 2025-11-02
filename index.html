@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VNEPS Assistant – 3-Panel Wireframe</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --muted:#232836; --text:#e7eaf3; --sub:#aab3c5; --accent:#5b8cff; --ok:#27d37a; --warn:#ffb020; --danger:#ff6b6b;
+    --border:#2a3042;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;}
+  .app{ display:grid; grid-template-columns: 320px 1fr 420px; grid-template-rows: 56px 1fr; height:100vh;}
+  header{ grid-column:1/4; display:flex; align-items:center; gap:12px; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--border); }
+  header .brand{ font-weight:700; letter-spacing:0.3px;}
+  header .search{ margin-left:auto; position:relative; }
+  header input{ width:420px; padding:10px 12px; background:var(--muted); border:1px solid var(--border); border-radius:8px; color:var(--text); }
+  .left, .middle, .right{ overflow:auto; border-right:1px solid var(--border); }
+  .right{ border-right:none; }
+  .panel{ background:var(--panel); height:100%; }
+  .section{ padding:12px; border-bottom:1px solid var(--border); }
+  .title{ font-size:12px; color:var(--sub); text-transform:uppercase; letter-spacing:.08em; margin-bottom:8px; }
+  .chip{ display:inline-flex; align-items:center; gap:6px; padding:6px 8px; background:var(--muted); border:1px solid var(--border); border-radius:8px; margin:4px 6px 0 0; color:var(--sub); }
+  .btn{ display:inline-flex; align-items:center; gap:8px; padding:8px 10px; background:var(--muted); border:1px solid var(--border); border-radius:8px; color:var(--text); cursor:pointer; }
+  .btn.primary{ background:var(--accent); border-color:#3e6ee6; color:white; }
+  .btn.warn{ background:rgba(255,176,32,.12); border-color:#4a3a12; color:#ffd58a; }
+  .stack{ display:flex; flex-direction:column; gap:8px;}
+  .row{ display:flex; gap:8px; flex-wrap:wrap;}
+  .item{ padding:10px; background:var(--muted); border:1px solid var(--border); border-radius:10px;}
+  .list .card{ padding:12px; border-bottom:1px solid var(--border); cursor:pointer;}
+  .list .card:hover{ background:#1b2030; }
+  .meta{ display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:8px; }
+  .kv{ background:var(--muted); border:1px solid var(--border); border-radius:8px; padding:8px; }
+  .kv .k{ font-size:11px; color:var(--sub); }
+  .kv .v{ font-weight:600; margin-top:2px; }
+  .badge{ font-size:11px; padding:2px 6px; border-radius:6px; background:#1b2030; border:1px solid var(--border); color:var(--sub);}
+  .summary ul{ margin:8px 0 0 18px; padding:0;}
+  .summary li{ margin:4px 0; }
+  .inline-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+  .floatbar{ position:sticky; top:0; background:var(--panel); padding:8px 12px; border-bottom:1px solid var(--border); display:flex; gap:8px; align-items:center; z-index:5;}
+  .footer{ padding:10px 12px; color:var(--sub); }
+  .hint{ color:var(--sub); font-size:12px; }
+  .ok{ color:var(--ok); }
+  .warn{ color:var(--warn); }
+  .danger{ color:var(--danger); }
+  .hidden{ display:none !important; }
+  /* responsive collapse */
+  @media (max-width:1200px){
+    .app{ grid-template-columns: 320px 1fr; }
+    .right{ display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">VNEPS Assistant</div>
+    <div class="row">
+      <div class="chip">Filters: Hanoi • 5–20B VND • Events</div>
+      <div class="chip">Profile: Data Center & Events</div>
+      <div class="chip">Alerts: Daily 08:30</div>
+    </div>
+    <div class="search">
+      <input placeholder="Quick search tenders, buyers, competitors…" />
+    </div>
+  </header>
+
+  <!-- Left: Chatbot -->
+  <div class="left panel" id="panelLeft">
+    <div class="floatbar">
+      <button class="btn primary" onclick="suggestActions()">Suggest actions</button>
+      <button class="btn" onclick="saveTender()">Save</button>
+      <button class="btn" onclick="dismissTender()">Dismiss</button>
+      <span class="hint">Tip: Cmd/Ctrl-K opens command bar</span>
+    </div>
+    <div class="section">
+      <div class="title">Chat</div>
+      <div class="stack" id="chatLog">
+        <div class="item">Assistant: Select a tender on the middle list to see summaries and insights.</div>
+        <div class="item">Assistant: You can ask “Summarize technical requirements” or “Eligibility check”.</div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="title">Quick Prompts</div>
+      <div class="row">
+        <button class="btn" onclick="chat('Summarize technical requirements')">Summarize technical requirements</button>
+        <button class="btn" onclick="chat('Eligibility check')">Eligibility check</button>
+        <button class="btn" onclick="chat('Similar past tenders')">Similar past tenders</button>
+        <button class="btn" onclick="chat('Likely competitors')">Likely competitors</button>
+      </div>
+    </div>
+    <div class="section">
+      <div class="title">Pinned</div>
+      <div class="stack" id="pins"></div>
+    </div>
+    <div class="footer">v0.1 wireframe • No data saved</div>
+  </div>
+
+  <!-- Middle: Tender -->
+  <div class="middle panel" id="panelMiddle">
+    <div class="floatbar">
+      <button class="btn" onclick="showList()">Today’s shortlist (12)</button>
+      <button class="btn" onclick="showDetail()">Tender detail</button>
+      <span id="deadline" class="badge">Time left: —</span>
+    </div>
+
+    <!-- Tender list -->
+    <div class="section list" id="tenderList">
+      <div class="title">Top matches (AI-ranked)</div>
+      <div class="card" onclick="selectTender('Tổ chức Lễ hội Áo dài 2025')">
+        <div class="row" style="justify-content:space-between;">
+          <div><b>Tổ chức Lễ hội Áo dài Du lịch Hà Nội 2025</b> • 7.58B VND</div>
+          <div class="badge">Closes: 31/10 09:00</div>
+        </div>
+        <div class="hint">Buyer: TT Thông tin & Xúc tiến du lịch • Location: Hà Nội • Field: Events</div>
+      </div>
+      <div class="card" onclick="selectTender('Rack servers for Hanoi DC')">
+        <div class="row" style="justify-content:space-between;">
+          <div><b>Supply rack servers for Hanoi Data Center</b> • 12.5B VND</div>
+          <div class="badge">Closes: 12/11 17:00</div>
+        </div>
+        <div class="hint">Buyer: Hanoi DC • Location: Hà Nội • Field: IT hardware</div>
+      </div>
+      <div class="card" onclick="selectTender('Insurance TPA services – VN North')">
+        <div class="row" style="justify-content:space-between;">
+          <div><b>Insurance TPA services – VN North</b> • 18.2B VND</div>
+          <div class="badge">Closes: 20/11 16:30</div>
+        </div>
+        <div class="hint">Buyer: State insurer • Location: Hà Nội • Field: Insurance services</div>
+      </div>
+    </div>
+
+    <!-- Tender detail -->
+    <div id="tenderDetail" class="hidden">
+      <div class="section">
+        <div class="row" style="justify-content:space-between; align-items:center;">
+          <div class="stack">
+            <div id="tTitle" style="font-size:16px; font-weight:700;">Tender title</div>
+            <div class="hint" id="tSub">Budget · Close time · Status</div>
+          </div>
+          <div class="row">
+            <button class="btn" onclick="openLink()">Open VNEPS</button>
+            <button class="btn" onclick="emailTeam()">Email to team</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="title">Metadata</div>
+        <div class="meta">
+          <div class="kv"><div class="k">Mã TBMT</div><div class="v">P2500062813</div></div>
+          <div class="kv"><div class="k">Ngày đăng</div><div class="v">22/10/2025 21:44</div></div>
+          <div class="kv"><div class="k">Đóng thầu</div><div class="v" id="closeTime">31/10/2025 09:00</div></div>
+          <div class="kv"><div class="k">Giá gói</div><div class="v">7.580.879.000 VND</div></div>
+          <div class="kv"><div class="k">Bên mời thầu</div><div class="v">TT TT & XTDL</div></div>
+          <div class="kv"><div class="k">Địa điểm</div><div class="v">Hà Nội</div></div>
+          <div class="kv"><div class="k">LCNT</div><div class="v">Đấu thầu rộng rãi</div></div>
+          <div class="kv"><div class="k">Loại HĐ</div><div class="v">Đơn giá cố định</div></div>
+        </div>
+      </div>
+
+      <div class="section summary">
+        <div class="title">AI Technical Summary</div>
+        <ul id="techList">
+          <li>Event production incl. stage, sound, lighting, logistics</li>
+          <li>Insurance and safety compliance per Chapter V</li>
+          <li>Bid security: 113,000,000 VND; validity 120 days</li>
+          <li>Execution time: 60 days; warranty terms per spec</li>
+        </ul>
+        <div class="inline-actions">
+          <button class="btn" onclick="chat('Eligibility check')">Run eligibility check</button>
+          <button class="btn" onclick="chat('Extract file requirements')">Extract file requirements</button>
+          <button class="btn" onclick="pinSummary()">Pin summary</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="title">Files</div>
+        <div class="stack">
+          <div class="item">E-HSMT – Chương I–VIII (186 MB) • <span class="warn">Windows Client Agent required</span></div>
+          <div class="row">
+            <button class="btn" onclick="chat('Guide: How to download without Windows Agent')">Guide</button>
+            <button class="btn" onclick="chat('Email me the extracted text')">Email extracted text</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="title">Similar tenders (Top 3)</div>
+        <div class="stack">
+          <div class="item">Hanoi Festival 2024 • Award range 5.2–6.9B</div>
+          <div class="item">Hue Cultural Event 2024 • Award 4.8B</div>
+          <div class="item">Da Nang Tourism Gala 2023 • Award 6.1B</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="title">Cost calculator (quick)</div>
+        <div class="row">
+          <div class="item">Submission fee: 330,000 VND</div>
+          <div class="item">Bid security e-guarantee (est): 0.15% x value x months</div>
+          <div class="item ok">Total est. fees: 3.00–3.91M VND</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Insights -->
+  <div class="right panel" id="panelRight">
+    <div class="floatbar">
+      <button class="btn" onclick="showInsights('buyer')">Buyer</button>
+      <button class="btn" onclick="showInsights('competitors')">Competitors</button>
+      <button class="btn" onclick="showInsights('market')">Market</button>
+    </div>
+
+    <div class="section" id="buyerPane">
+      <div class="title">Buyer Profile</div>
+      <div class="stack">
+        <div class="item">Posting cadence: monthly • Cancellation rate: low</div>
+        <div class="item">Recent awards: 6 in category (avg. award time: 19 days)</div>
+        <div class="item">Typical contract type: Đơn giá cố định</div>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" onclick="chat('Track this buyer')">Track buyer</button>
+        <button class="btn" onclick="chat('Alert on buyer’s new postings')">Set alerts</button>
+      </div>
+    </div>
+
+    <div class="section hidden" id="compPane">
+      <div class="title">Likely Competitors</div>
+      <div class="stack">
+        <div class="item">EventCo Hanoi • wins: 12/24 • avg discount: 7%</div>
+        <div class="item">VietEvents JSC • wins: 9/18 • known stage-light vendor</div>
+        <div class="item">Tourism Media Co. • wins: 6/20 • buyer familiarity: medium</div>
+        <div class="hint warn">Signals are heuristic; no accusations. Confidence: 0.62</div>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" onclick="chat('Generate full competitor brief')">Full competitor brief</button>
+      </div>
+    </div>
+
+    <div class="section hidden" id="marketPane">
+      <div class="title">Benchmarks & Trends</div>
+      <div class="stack">
+        <div class="item">Similar event packages: award 4.8–6.9B VND (last 18 mo.)</div>
+        <div class="item">Posting velocity: +18% YoY in Q3</div>
+        <div class="item">Seasonality: peaks in Oct–Dec</div>
+      </div>
+    </div>
+
+    <div class="footer">Hover a requirement to see which competitors meet it.</div>
+  </div>
+</div>
+
+<script>
+  let current = null;
+
+  function chat(text){
+    const log = document.getElementById('chatLog');
+    const you = document.createElement('div');
+    you.className='item';
+    you.textContent = 'You: ' + text;
+    log.appendChild(you);
+
+    const bot = document.createElement('div');
+    bot.className='item';
+    bot.textContent = 'Assistant: (stub response) ' + text + ' → done.';
+    log.appendChild(bot);
+
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function suggestActions(){
+    chat('What can I do on this tender?');
+    const pins = document.getElementById('pins');
+    const card = document.createElement('div');
+    card.className='item';
+    card.innerHTML = '<b>Suggested:</b> Run eligibility check • Extract file requirements • Set deadline alert';
+    pins.appendChild(card);
+  }
+
+  function selectTender(title){
+    current = title;
+    document.getElementById('tenderList').classList.add('hidden');
+    document.getElementById('tenderDetail').classList.remove('hidden');
+    document.getElementById('panelRight').classList.remove('hidden');
+    showDetail();
+
+    const t = document.getElementById('tTitle');
+    const s = document.getElementById('tSub');
+    if(title.includes('Áo dài')){
+      t.textContent = 'Tổ chức Lễ hội Áo dài Du lịch Hà Nội 2025';
+      s.textContent = 'Budget: 7.58B VND • Closes: 31 Oct, 09:00 • Status: Posted';
+      document.getElementById('deadline').textContent='Time left: 1d 4h 2m';
+    } else if(title.includes('Rack servers')){
+      t.textContent = 'Supply rack servers for Hanoi Data Center';
+      s.textContent = 'Budget: 12.5B VND • Closes: 12 Nov, 17:00 • Status: Posted';
+      document.getElementById('deadline').textContent='Time left: 13d 7h';
+      document.getElementById('techList').innerHTML = `
+        <li>Dual-CPU servers, 256GB RAM+, VMware support</li>
+        <li>On-site 3-year warranty, next-business-day response</li>
+        <li>ISO 9001 in profile; delivery to Hanoi DC</li>`;
+    } else {
+      t.textContent = title;
+      s.textContent = 'Budget: 18.2B VND • Closes: 20 Nov, 16:30 • Status: Posted';
+      document.getElementById('deadline').textContent='Time left: 21d 5h';
+      document.getElementById('techList').innerHTML = `
+        <li>Licensed TPA operations, claims SLAs</li>
+        <li>Data privacy compliance; ISO 27001 preferred</li>
+        <li>Multi-region network of providers</li>`;
+    }
+  }
+
+  function showList(){
+    document.getElementById('tenderList').classList.remove('hidden');
+    document.getElementById('tenderDetail').classList.add('hidden');
+  }
+
+  function showDetail(){
+    document.getElementById('tenderList').classList.add('hidden');
+    document.getElementById('tenderDetail').classList.remove('hidden');
+  }
+
+  function showInsights(which){
+    document.getElementById('buyerPane').classList.add('hidden');
+    document.getElementById('compPane').classList.add('hidden');
+    document.getElementById('marketPane').classList.add('hidden');
+    if(which==='buyer') document.getElementById('buyerPane').classList.remove('hidden');
+    if(which==='competitors') document.getElementById('compPane').classList.remove('hidden');
+    if(which==='market') document.getElementById('marketPane').classList.remove('hidden');
+  }
+
+  function pinSummary(){
+    const pins = document.getElementById('pins');
+    const card = document.createElement('div');
+    card.className='item';
+    card.innerHTML = '<b>Pinned summary:</b> ' + document.getElementById('tTitle').textContent;
+    pins.appendChild(card);
+  }
+
+  function saveTender(){
+    chat('Save tender "' + (current||'—') + '"');
+  }
+
+  function dismissTender(){
+    chat('Dismiss tender "' + (current||'—') + '"');
+  }
+
+  function emailTeam(){
+    chat('Email tender to team');
+  }
+
+  function openLink(){
+    chat('Open official VNEPS link');
+  }
+
+  // defaults
+  showList();
+  showInsights('buyer');
+</script>
+</body>
+</html>
